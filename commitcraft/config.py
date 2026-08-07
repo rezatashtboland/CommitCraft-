@@ -53,7 +53,15 @@ PROVIDER_DEFAULTS = {
 
 @dataclass
 class AIProviderConfig:
-    """One persisted AI provider profile."""
+    """Store connection settings for one AI provider profile.
+
+    Attributes:
+        name: Display name and persistent identifier of the provider.
+        api_token: Secret token used to authenticate API requests.
+        api_url: Message endpoint URL.
+        provider_type: Request protocol, either ``openai`` or ``anthropic``.
+        model: Provider model identifier.
+    """
 
     name: str
     api_token: str
@@ -85,7 +93,21 @@ class AIProviderConfig:
 
 @dataclass
 class AppConfig:
-    """Runtime settings persisted in a JSON file."""
+    """Store runtime settings persisted in the application JSON file.
+
+    Attributes:
+        providers: Provider profiles keyed by their display names.
+        active_provider: Name of the provider used for AI requests.
+        ui_language: Language code used by terminal messages.
+        model_output_language: Language code requested for generated messages.
+        retry_wait_seconds: Delay between retryable AI requests.
+        retry_attempts: Maximum number of AI request attempts.
+        conventional_commits: Whether generated messages follow the convention.
+        pull_strategy: Git integration strategy, ``merge`` or ``rebase``.
+        auto_stash: Whether pull workflows temporarily stash local changes.
+        auto_split_commits: Whether AI may split files into logical commits.
+        log_level: Persisted application logging level.
+    """
 
     providers: dict[str, AIProviderConfig] = field(default_factory=dict)
     active_provider: str = DEFAULT_PROVIDER_NAME
@@ -168,7 +190,11 @@ class AppConfig:
 
 
 class ConfigManager:
-    """Read, write, and initialize application config."""
+    """Read and write application configuration as UTF-8 JSON.
+
+    Attributes:
+        config_file: Path of the configuration file managed by this instance.
+    """
 
     def __init__(self, config_file: Path = CONFIG_FILE) -> None:
         self.config_file = config_file

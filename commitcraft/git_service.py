@@ -13,7 +13,15 @@ from .logging_config import get_logger
 
 
 class GitError(RuntimeError):
-    """Raised when a Git command fails."""
+    """Describe a failed Git command and its captured diagnostics.
+
+    Attributes:
+        command: Argument list used to invoke Git.
+        exit_code: Process exit code, or ``None`` when Git did not start.
+        stdout: Captured standard output.
+        stderr: Captured standard error.
+        reason_key: Optional translation key for a classified failure reason.
+    """
 
     def __init__(
         self,
@@ -40,24 +48,29 @@ class GitError(RuntimeError):
 
 
 class GitConflictError(GitError):
-    """Raised when Git reports a merge, rebase, or stash conflict."""
+    """Indicate that a merge, rebase, or stash conflict blocked Git."""
 
 
 class GitAuthError(GitError):
-    """Raised when Git reports authentication or authorization failure."""
+    """Indicate that Git authentication or authorization failed."""
 
 
 class GitTransientError(GitError):
-    """Raised when Git reports a retryable transport failure."""
+    """Indicate a retryable Git transport or remote-service failure."""
 
 
 class GitRepositoryStateError(GitError):
-    """Raised when repository history or tracking state blocks an operation."""
+    """Indicate that repository history or tracking state blocks an operation."""
 
 
 @dataclass(frozen=True)
 class ChangedFile:
-    """A changed file reported by Git porcelain status."""
+    """Represent one path reported by Git porcelain status.
+
+    Attributes:
+        status: Two-character porcelain status code.
+        path: Repository-relative file path.
+    """
 
     status: str
     path: str
@@ -65,7 +78,12 @@ class ChangedFile:
 
 @dataclass(frozen=True)
 class GitOperationResult:
-    """Captured output from a completed Git workflow operation."""
+    """Store output captured from a completed Git workflow.
+
+    Attributes:
+        stdout: Captured standard output.
+        stderr: Captured standard error.
+    """
 
     stdout: str = ""
     stderr: str = ""
@@ -79,7 +97,13 @@ class GitOperationResult:
 
 @dataclass(frozen=True)
 class GitCommit:
-    """A single Git commit summary used by non-mutating repository features."""
+    """Store commit metadata used by read-only repository features.
+
+    Attributes:
+        full_hash: Complete commit object hash.
+        short_hash: Abbreviated hash suitable for display.
+        subject: First line of the commit message.
+    """
 
     full_hash: str
     short_hash: str
@@ -87,7 +111,15 @@ class GitCommit:
 
 
 class GitService:
-    """Service responsible for all Git interactions."""
+    """Provide typed, classified access to Git commands for one repository.
+
+    The service centralizes command execution, output capture, error
+    classification, retry behavior, staging, and remote workflows.
+
+    Attributes:
+        repo_path: Working directory used for Git commands.
+        logger: Application logger used for command diagnostics.
+    """
 
     def __init__(self, repo_path: str = ".") -> None:
         self.repo_path = repo_path

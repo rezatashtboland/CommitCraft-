@@ -321,7 +321,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 
 @dataclass(frozen=True)
 class Translator:
-    """Small translation helper for UI strings."""
+    """Resolve terminal message keys for one supported UI language.
+
+    Attributes:
+        language: Active ISO-style language code, normalized to a supported value.
+    """
 
     language: str = DEFAULT_LANGUAGE
 

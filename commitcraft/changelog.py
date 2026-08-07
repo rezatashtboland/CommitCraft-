@@ -42,7 +42,13 @@ TYPE_SECTIONS = {
 
 @dataclass(frozen=True)
 class ChangelogUpdateResult:
-    """Result of a changelog update operation."""
+    """Summarize the outcome of a changelog update.
+
+    Attributes:
+        path: Path to the generated or updated changelog file.
+        added_count: Number of commit entries added during the update.
+        latest_commit: Full hash of the latest recorded commit, if available.
+    """
 
     path: Path
     added_count: int
@@ -51,7 +57,13 @@ class ChangelogUpdateResult:
 
 @dataclass(frozen=True)
 class ChangelogEntry:
-    """One categorized changelog entry derived from a Git commit."""
+    """Represent one categorized changelog entry derived from a Git commit.
+
+    Attributes:
+        commit_hash: Full hash used for duplicate detection and hidden markers.
+        section: Keep a Changelog category containing the entry.
+        text: Rendered Markdown bullet shown to users.
+    """
 
     commit_hash: str
     section: str
@@ -59,7 +71,15 @@ class ChangelogEntry:
 
 
 class ChangelogGenerator:
-    """Create and incrementally update a Keep a Changelog-style file."""
+    """Create and incrementally update a Keep a Changelog-style file.
+
+    Existing commit markers are used to avoid duplicate entries while new Git
+    commits are grouped into standard changelog categories.
+
+    Attributes:
+        git: Service used to inspect repository history and locate its root.
+        version: Application version used for generated section headings.
+    """
 
     def __init__(self, git: GitService, version: str) -> None:
         self.git = git

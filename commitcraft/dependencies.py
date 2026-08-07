@@ -11,7 +11,13 @@ from .subprocess_utils import run_capture
 
 @dataclass(frozen=True)
 class Dependency:
-    """A Python dependency required by the application."""
+    """Describe a Python package required at runtime.
+
+    Attributes:
+        package: Distribution name accepted by pip.
+        import_name: Module name checked through Python's import system.
+        version: Minimum supported package version.
+    """
 
     package: str
     import_name: str
@@ -36,7 +42,7 @@ PERSIAN_DEPENDENCIES = (
 
 
 class DependencyInstaller:
-    """Check and install missing runtime dependencies."""
+    """Detect missing runtime packages and install them with pip."""
 
     def missing(self, dependencies: tuple[Dependency, ...] = CORE_DEPENDENCIES) -> list[Dependency]:
         """Return dependencies that cannot be imported."""

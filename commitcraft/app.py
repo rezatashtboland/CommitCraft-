@@ -58,7 +58,16 @@ SettingValidator = Callable[[str], object]
 
 
 class SettingsOption:
-    """Metadata for one editable setting in the interactive settings menu."""
+    """Describe one editable entry in the interactive settings menu.
+
+    Attributes:
+        key: Menu key used to select the setting.
+        label_key: Translation key for the setting label.
+        field_name: Name of the corresponding configuration field.
+        validator: Callable that validates and normalizes user input.
+        password: Whether terminal input must be hidden.
+        hint_key: Optional translation key for input guidance.
+    """
 
     def __init__(
         self,
@@ -135,7 +144,20 @@ SETTINGS_OPTIONS = (
 
 
 class CommitCraftApp:
-    """Main application controller."""
+    """Coordinate the interactive CommitCraft application workflow.
+
+    The controller connects configuration, translation, terminal rendering,
+    AI generation, changelog creation, and Git operations.
+
+    Attributes:
+        config_manager: Persistent application configuration manager.
+        repository_store: Store for recently selected repository paths.
+        translator: Translator currently used by the application.
+        ui: Terminal user-interface adapter.
+        git: Git service bound to the selected working tree.
+        config: Loaded runtime configuration, or ``None`` before bootstrap.
+        logger: Application logger.
+    """
 
     def __init__(self, repo_path: str) -> None:
         self.config_manager = ConfigManager()

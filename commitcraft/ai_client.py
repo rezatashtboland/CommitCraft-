@@ -14,12 +14,17 @@ from .logging_config import get_logger
 
 
 class AIClientError(RuntimeError):
-    """Raised when AI response cannot be obtained."""
+    """Indicate that an AI request or response could not be processed."""
 
 
 @dataclass(frozen=True)
 class AIResponse:
-    """AI-generated commit data."""
+    """Store a generated commit message and its unmodified provider response.
+
+    Attributes:
+        message: Sanitized text suitable for use as a Git commit message.
+        raw: Original text returned by the configured AI provider.
+    """
 
     message: str
     raw: str
@@ -27,7 +32,12 @@ class AIResponse:
 
 @dataclass(frozen=True)
 class CommitSplit:
-    """One AI-proposed logical commit group."""
+    """Describe one logical commit group proposed by the AI provider.
+
+    Attributes:
+        title: Short human-readable reason for the grouping.
+        files: Repository-relative paths assigned to the group.
+    """
 
     title: str
     files: list[str]
@@ -35,14 +45,28 @@ class CommitSplit:
 
 @dataclass(frozen=True)
 class CommitSplitPlan:
-    """AI-generated commit split plan."""
+    """Store a validated commit split plan and its raw provider response.
+
+    Attributes:
+        groups: Logical commit groups covering every selected file once.
+        raw: Original text returned by the configured AI provider.
+    """
 
     groups: list[CommitSplit]
     raw: str
 
 
 class AIClient:
-    """Client for OpenAI-compatible and Anthropic message endpoints."""
+    """Generate commit content through the configured AI provider.
+
+    The client builds provider-specific requests, retries transient failures,
+    extracts response text, and validates commit split plans.
+
+    Attributes:
+        config: Application settings controlling provider requests and retries.
+        provider: Active provider profile selected from ``config``.
+        logger: Application logger used for request diagnostics.
+    """
 
     def __init__(self, config: AppConfig) -> None:
         self.config = config

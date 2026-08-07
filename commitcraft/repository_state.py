@@ -15,7 +15,11 @@ LAST_REPOSITORY_PATHS_FILE = STATE_DIR / "last_repository_paths.log"
 
 
 class RepositoryPathStore:
-    """Append-only storage for suggested repository paths."""
+    """Persist confirmed repository paths in an append-only history file.
+
+    Attributes:
+        state_file: JSON-lines file containing previously selected paths.
+    """
 
     def __init__(self, state_file: Path = LAST_REPOSITORY_PATHS_FILE) -> None:
         self.state_file = state_file
@@ -86,7 +90,7 @@ def valid_stored_repository_path(store: RepositoryPathStore) -> Path | None:
 
 
 class GitRepositoryError(RuntimeError):
-    """Raised when the selected path cannot be used as a Git repository."""
+    """Indicate that a selected path cannot be used as a Git working tree."""
 
 
 def _ensure_git_repository(repo_path: Path) -> None:

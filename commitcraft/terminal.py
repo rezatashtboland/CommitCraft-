@@ -26,7 +26,12 @@ RTL_PATTERN = re.compile(r"[\u0600-\u06FF]")
 
 
 class TerminalUI:
-    """Colorful terminal UI with Persian RTL support."""
+    """Render interactive terminal controls with optional Persian RTL shaping.
+
+    Attributes:
+        translator: Translation source and language-direction configuration.
+        console: Rich console used for formatted terminal output.
+    """
 
     def __init__(self, translator: Translator) -> None:
         self.translator = translator

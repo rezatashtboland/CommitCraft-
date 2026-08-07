@@ -5,7 +5,7 @@ uncommitted changes, lets you choose what to commit, asks the active configured
 AI provider for a commit message, and runs Git operations from a
 colorful terminal menu.
 
-Current version: **1.4.0**
+Current version: **1.5.0**
 
 ## English
 
@@ -23,6 +23,7 @@ Current version: **1.4.0**
 - Persian RTL shaping installed only when Persian is selected.
 - Conventional Commits mode as an AI generation style preference.
 - Configurable AI-powered split flow for committing unrelated selected files as separate commits.
+- Permanent multi-select ignore action for files and folders from the changed-file list.
 - In-app working-copy switching with immediate Git repository validation.
 - Git fetch, pull, and sync retries for transient network failures.
 - Pull strategy setting for merge or rebase.
@@ -119,12 +120,26 @@ The default menu choice is `1`.
 
 1. Choose `Commit changes` or press Enter.
 2. Review the table of uncommitted files and Git status codes.
-3. Press Enter to keep all files selected, or enter comma-separated file numbers to remove.
-4. If automatic commit splitting is enabled, review AI-identified logical commit groups.
-5. CommitCraft stages the selected files.
-6. CommitCraft sends the staged diff and staged file status to the AI.
-7. Review the generated message and edit it inline if needed.
-8. Confirm the final message to create the commit.
+3. At the permanent-ignore prompt, enter comma-separated file or folder numbers,
+   or press Enter to leave `.gitignore` unchanged.
+4. Review the exact root-relative patterns and confirm before CommitCraft writes
+   them to `.gitignore` and removes tracked targets from the Git index.
+5. The changed-file table refreshes immediately without the ignored entries.
+6. At the separate temporary-exclusion prompt, press Enter to keep all remaining
+   files selected, or enter comma-separated numbers to remove only from this commit.
+7. If automatic commit splitting is enabled, review AI-identified logical commit groups.
+8. CommitCraft stages the selected files.
+9. CommitCraft sends the staged diff and staged file status to the AI.
+10. Review the generated message and edit it inline if needed.
+11. Confirm the final message to create the commit.
+
+Permanent ignore and temporary exclusion use separate prompts. Permanent ignore
+adds anchored, forward-slash patterns such as `/build/` or `/notes.txt` to the
+repository-root `.gitignore`. Directory patterns end with `/`. CommitCraft writes
+the file as UTF-8, logs the operation, refreshes the current list immediately,
+and filters ignored tracked or untracked paths from later runs. When the root
+`.gitignore` is committed, staged removals for newly ignored tracked paths are
+included in that commit so the repository stops tracking them.
 
 For deleted paths, CommitCraft stages with `git rm --ignore-unmatch` instead
 of `git add` to avoid pathspec errors.
@@ -351,7 +366,10 @@ Example commit flow input:
 ```text
 Working copy folder path: /path/to/repo
 Choose an option [1]: 1
-Remove []: 2,4
+Add to .gitignore permanently []: 3,5
+Add these patterns and stop tracking the selected paths? [no]: yes
+Add to .gitignore permanently []:
+Remove from this commit []: 2,4
 Split unrelated changes into separate commits? [no]: no
 Edit commit message, or press Enter to keep it:
 Commit with this message? [yes]: yes
@@ -364,7 +382,7 @@ Commit with this message? [yes]: yes
 کنید، از یک API سازگار با GapGPT برای پیام کامیت کمک می‌گیرد و عملیات Git را
 از یک منوی ترمینالی رنگی اجرا می‌کند.
 
-نسخه فعلی: **1.4.0**
+نسخه فعلی: **1.5.0**
 
 ### امکانات
 
@@ -380,6 +398,7 @@ Commit with this message? [yes]: yes
 - نصب وابستگی‌های نمایش راست‌به‌چپ فارسی فقط هنگام انتخاب فارسی.
 - حالت Conventional Commits به‌عنوان ترجیح سبک تولید پیام توسط AI.
 - تقسیم خودکار تغییرات نامرتبط به چند commit منطقی با کمک هوش مصنوعی.
+- نادیده‌گیری دائمی چند فایل یا پوشه از فهرست تغییرات با افزودن به `.gitignore`.
 - تغییر پوشه کاری از داخل تنظیمات با اعتبارسنجی فوری مخزن Git.
 - تلاش مجدد برای fetch، pull و sync فقط در خطاهای موقت شبکه.
 - تنظیم روش pull بین merge و rebase.
@@ -452,12 +471,26 @@ commitcraft
 
 1. گزینه commit را انتخاب کنید یا Enter بزنید.
 2. فایل‌های تغییرکرده و وضعیت Git آن‌ها را ببینید.
-3. برای انتخاب همه فایل‌ها Enter بزنید یا شماره فایل‌های حذفی را با کاما وارد کنید.
-4. اگر تقسیم خودکار کامیت فعال باشد، گروه‌های منطقی تشخیص‌داده‌شده توسط AI را بررسی کنید.
-5. برنامه فایل‌های انتخاب‌شده را stage می‌کند.
-6. diff آماده‌شده برای تولید پیام کامیت به AI فرستاده می‌شود.
-7. پیام تولیدشده را بررسی و در صورت نیاز ویرایش کنید.
-8. پیام نهایی را تأیید کنید تا commit ساخته شود.
+3. در درخواست نادیده‌گیری دائمی، شماره فایل‌ها یا پوشه‌ها را با کاما وارد کنید
+   یا برای تغییر ندادن `.gitignore` کلید Enter را بزنید.
+4. الگوهای دقیق را بررسی و تأیید کنید تا برنامه آن‌ها را در `.gitignore`
+   بنویسد و مسیرهای tracked انتخاب‌شده را از index گیت خارج کند.
+5. فهرست تغییرات بلافاصله و بدون مسیرهای نادیده‌گرفته‌شده دوباره نمایش داده می‌شود.
+6. در درخواست جداگانه حذف موقت، Enter را برای انتخاب همه مسیرهای باقی‌مانده
+   بزنید یا شماره‌ها را با کاما وارد کنید تا فقط از همین کامیت حذف شوند.
+7. اگر تقسیم خودکار کامیت فعال باشد، گروه‌های منطقی تشخیص‌داده‌شده توسط AI را بررسی کنید.
+8. برنامه فایل‌های انتخاب‌شده را stage می‌کند.
+9. diff آماده‌شده برای تولید پیام کامیت به AI فرستاده می‌شود.
+10. پیام تولیدشده را بررسی و در صورت نیاز ویرایش کنید.
+11. پیام نهایی را تأیید کنید تا commit ساخته شود.
+
+نادیده‌گیری دائمی و حذف موقت دو درخواست جدا دارند. نادیده‌گیری دائمی الگوهای
+ریشه‌محور با جداکننده `/` مانند `/build/` یا `/notes.txt` می‌سازد؛ الگوی
+پوشه با `/` پایان می‌یابد. برنامه `.gitignore` را با UTF-8 می‌نویسد، عملیات
+را ثبت می‌کند، فهرست جاری را فوری تازه می‌کند و مسیرهای نادیده‌گرفته‌شده را
+در اجراهای بعدی نیز نمایش نمی‌دهد. هنگام کامیت فایل ریشه `.gitignore`،
+حذف‌های stage‌شده مسیرهای tracked تازه نادیده‌گرفته‌شده نیز در همان کامیت
+قرار می‌گیرند تا مخزن دیگر آن‌ها را پیگیری نکند.
 
 ### عملیات Remote
 

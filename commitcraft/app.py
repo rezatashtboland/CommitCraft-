@@ -722,10 +722,14 @@ class CommitCraftApp:
             return
         self.logger.info("Preparing commit for selected files: %s", selected)
         self.git.add(selected)
+        ignored_deletions: list[str] = []
+        if ".gitignore" in selected:
+            ignored_deletions = self.git.staged_ignored_deletions()
+        commit_paths = [*selected, *ignored_deletions]
         try:
-            diff = self.git.staged_diff_for_files(selected)
+            diff = self.git.staged_diff_for_files(commit_paths)
             if not diff.strip():
-                diff = "\n".join(selected)
+                diff = "\n".join(commit_paths)
 
             self.ui.info(self.ui.translator.text("generating"))
             self.logger.info("Requesting AI commit message")
@@ -742,7 +746,14 @@ class CommitCraftApp:
 
         self.ui.info(self.ui.translator.text("committing"))
         self.git.add(selected)
-        self.git.commit(message, selected)
+        if ignored_deletions:
+            self.git.commit_with_ignored_deletions(
+                message,
+                selected,
+                ignored_deletions,
+            )
+        else:
+            self.git.commit(message, selected)
         self.logger.info("Commit completed")
         self.ui.success(self.ui.translator.text("commit_done"))
 
@@ -804,6 +815,65 @@ class CommitCraftApp:
     def _select_files(self, changed_files: list[ChangedFile]) -> list[str]:
         """Show changed files and remove user-specified items from default selection."""
 
+        while changed_files:
+            self._show_changed_files(changed_files)
+            self.ui.info(self.ui.translator.text("ignore_selection_help"))
+            ignore_raw = self.ui.ask(
+                self.ui.translator.text("ignore_files_prompt"),
+                default="",
+            )
+            if ignore_raw.strip():
+                ignored_indexes = self._parse_indexes(ignore_raw, len(changed_files))
+                if not ignored_indexes:
+                    self.ui.warning(self.ui.translator.text("invalid_choice"))
+                    continue
+                ignored_paths = [
+                    file.path
+                    for index, file in enumerate(changed_files, start=1)
+                    if index in ignored_indexes
+                ]
+                patterns = self.git.gitignore_patterns(ignored_paths)
+                if not patterns:
+                    self.ui.info(self.ui.translator.text("ignore_already_added"))
+                    changed_files = self.git.changed_files()
+                    continue
+                self.ui.panel(
+                    self.ui.translator.text("ignore_patterns_title"),
+                    "\n".join(patterns),
+                    style="yellow",
+                )
+                if not self.ui.confirm(
+                    self.ui.translator.text("ignore_confirm"),
+                    default=False,
+                ):
+                    self.ui.warning(self.ui.translator.text("operation_cancelled"))
+                    continue
+                self.git.add_to_gitignore(ignored_paths, patterns)
+                self.logger.info(
+                    "Permanently ignored selected paths: paths=%s patterns=%s",
+                    ignored_paths,
+                    patterns,
+                )
+                self.ui.success(self.ui.translator.text("ignore_done"))
+                changed_files = self.git.changed_files()
+                if not changed_files:
+                    self.ui.warning(self.ui.translator.text("no_changes"))
+                    return []
+                continue
+
+            self.ui.info(self.ui.translator.text("selection_help"))
+            raw = self.ui.ask(self.ui.translator.text("remove_files_prompt"), default="")
+            removed_indexes = self._parse_indexes(raw, len(changed_files))
+            return [
+                file.path
+                for index, file in enumerate(changed_files, start=1)
+                if index not in removed_indexes
+            ]
+        return []
+
+    def _show_changed_files(self, changed_files: list[ChangedFile]) -> None:
+        """Render changed files with stable indexes for selection actions."""
+
         table = Table(
             title=self.ui.display(self.ui.translator.text("changed_files")),
             border_style="bright_blue",
@@ -814,14 +884,6 @@ class CommitCraftApp:
         for index, file in enumerate(changed_files, start=1):
             table.add_row(str(index), file.status, self.ui.display(file.path))
         self.ui.console.print(table)
-        self.ui.info(self.ui.translator.text("selection_help"))
-        raw = self.ui.ask(self.ui.translator.text("remove_files_prompt"), default="")
-        removed_indexes = self._parse_indexes(raw, len(changed_files))
-        return [
-            file.path
-            for index, file in enumerate(changed_files, start=1)
-            if index not in removed_indexes
-        ]
 
     def _parse_indexes(self, raw: str, max_index: int) -> set[int]:
         """Parse comma-separated indexes."""

@@ -76,10 +76,23 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "git_command_failed": "Git command failed.",
         "no_changes": "No uncommitted changes found.",
         "changed_files": "Uncommitted files",
-        "selection_help": "All files are selected by default. Enter numbers to remove, comma-separated, or press Enter to keep all.",
+        "selection_help": (
+            "Temporary exclusion only: enter comma-separated numbers to remove "
+            "from this commit, or press Enter to keep all."
+        ),
         "selected_files": "Selected files",
         "nothing_selected": "No files selected.",
-        "remove_files_prompt": "Remove",
+        "remove_files_prompt": "Remove from this commit",
+        "ignore_selection_help": (
+            "Permanent ignore: enter comma-separated file or folder numbers, "
+            "or press Enter to continue without changing .gitignore."
+        ),
+        "ignore_files_prompt": "Add to .gitignore permanently",
+        "ignore_patterns_title": "Patterns to add to .gitignore",
+        "ignore_confirm": "Add these patterns and stop tracking the selected paths?",
+        "ignore_done": "Selected paths were added to .gitignore.",
+        "ignore_already_added": "No new .gitignore patterns are needed.",
+        "gitignore_update_failed": "Could not update .gitignore as a UTF-8 file.",
         "status_column": "Status",
         "path_column": "Path",
         "generating": "Generating commit message with AI...",
@@ -229,10 +242,23 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "git_command_failed": "فرمان گیت ناموفق بود.",
         "no_changes": "هیچ تغییر کامیت‌نشده‌ای پیدا نشد.",
         "changed_files": "فایل‌های کامیت‌نشده",
-        "selection_help": "همه فایل‌ها به‌صورت پیش‌فرض انتخاب هستند. شماره فایل‌های حذفی را با کاما وارد کنید یا کلید ورود را بزنید.",
+        "selection_help": (
+            "حذف موقت: شماره‌ها را با کاما وارد کنید تا فقط از این کامیت حذف شوند، "
+            "یا برای نگه‌داشتن همه کلید ورود را بزنید."
+        ),
         "selected_files": "فایل‌های انتخاب‌شده",
         "nothing_selected": "هیچ فایلی انتخاب نشده است.",
-        "remove_files_prompt": "حذف",
+        "remove_files_prompt": "حذف از این کامیت",
+        "ignore_selection_help": (
+            "نادیده‌گیری دائمی: شماره فایل‌ها یا پوشه‌ها را با کاما وارد کنید، "
+            "یا برای ادامه بدون تغییر فایل gitignore کلید ورود را بزنید."
+        ),
+        "ignore_files_prompt": "افزودن دائمی به فایل gitignore",
+        "ignore_patterns_title": "الگوهای افزوده‌شونده به فایل gitignore",
+        "ignore_confirm": "این الگوها افزوده و مسیرهای انتخاب‌شده از پیگیری Git خارج شوند؟",
+        "ignore_done": "مسیرهای انتخاب‌شده به فایل gitignore افزوده شدند.",
+        "ignore_already_added": "هیچ الگوی جدیدی برای فایل gitignore لازم نیست.",
+        "gitignore_update_failed": "به‌روزرسانی فایل gitignore به‌عنوان UTF-8 ممکن نبود.",
         "status_column": "وضعیت",
         "path_column": "مسیر",
         "generating": "در حال تولید پیام کامیت با هوش مصنوعی...",

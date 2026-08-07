@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import locale
+import os
 import subprocess
 
 
@@ -11,13 +12,19 @@ def run_capture(
     *,
     cwd: str | None = None,
     input: str | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command and decode captured bytes without reader-thread failures."""
 
+    process_env = None
+    if env is not None:
+        process_env = os.environ.copy()
+        process_env.update(env)
     result = subprocess.run(
         command,
         cwd=cwd,
         input=input.encode("utf-8") if input is not None else None,
+        env=process_env,
         capture_output=True,
         check=False,
     )

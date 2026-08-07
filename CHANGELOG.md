@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [1.5.0] - 2026-08-07
+### Added
+- Add permanent multi-select `.gitignore` actions for files and folders from the commit file list.
+
+### Changed
+- Separate permanent ignore prompts from temporary per-commit exclusions and
+  refresh ignored paths immediately.
+
 ## [1.3.1] - 2026-06-21
 ### Added
 - Add interactive pull strategy selection and readiness checks (`c7679af`) <!-- commitcraft:entry=c7679af39d2b17c114dfea091e5bf12eedef11b7 -->

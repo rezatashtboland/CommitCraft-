@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -148,7 +150,93 @@ class GitService:
     def changed_files(self) -> list[ChangedFile]:
         """Return changed files using porcelain v1 output."""
 
-        return self._status_entries()
+        changed_files = self._status_entries()
+        ignored_paths = self._ignored_paths([file.path for file in changed_files])
+        return [file for file in changed_files if file.path not in ignored_paths]
+
+    def gitignore_patterns(self, paths: list[str]) -> list[str]:
+        """Return new root-relative ignore patterns for selected paths."""
+
+        repository_path = self.repository_path()
+        gitignore_path = repository_path / ".gitignore"
+        existing_patterns = self._gitignore_lines(gitignore_path)
+        patterns: list[str] = []
+        for path in paths:
+            normalized_path = path.replace("\\", "/")
+            if normalized_path.startswith("./"):
+                normalized_path = normalized_path[2:]
+            normalized_path = normalized_path.lstrip("/")
+            is_directory = normalized_path.endswith("/") or (
+                repository_path / Path(*normalized_path.rstrip("/").split("/"))
+            ).is_dir()
+            escaped_path = "/".join(
+                _escape_gitignore_component(component)
+                for component in normalized_path.rstrip("/").split("/")
+            )
+            pattern = f"/{escaped_path}{'/' if is_directory else ''}"
+            if pattern not in existing_patterns and pattern not in patterns:
+                patterns.append(pattern)
+        return patterns
+
+    def add_to_gitignore(self, paths: list[str], patterns: list[str]) -> None:
+        """Append patterns to .gitignore and stop tracking selected paths."""
+
+        if not patterns:
+            return
+
+        repository_path = self.repository_path()
+        gitignore_path = repository_path / ".gitignore"
+        existed = gitignore_path.exists()
+        try:
+            original_bytes = gitignore_path.read_bytes() if existed else b""
+            original_text = original_bytes.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            self.logger.exception("Could not read .gitignore as UTF-8")
+            raise GitError(
+                "gitignore_update_failed",
+                reason_key="gitignore_update_failed",
+            ) from exc
+
+        line_ending = "\r\n" if "\r\n" in original_text else "\n"
+        content = original_text
+        if content and not content.endswith(("\n", "\r")):
+            content += line_ending
+        content += line_ending.join(patterns) + line_ending
+
+        self.logger.info("Adding .gitignore patterns: %s", patterns)
+        try:
+            with gitignore_path.open("w", encoding="utf-8", newline="\n") as file:
+                file.write(content)
+            if self._has_tracked_paths(paths):
+                self._run(
+                    [
+                        "git",
+                        "rm",
+                        "-r",
+                        "--cached",
+                        "-f",
+                        "--ignore-unmatch",
+                        "--",
+                        *paths,
+                    ],
+                    check=True,
+                )
+                self.logger.info("Removed ignored paths from Git index: %s", paths)
+        except (OSError, GitError) as exc:
+            self.logger.exception("Failed to update .gitignore")
+            try:
+                if existed:
+                    gitignore_path.write_bytes(original_bytes)
+                else:
+                    gitignore_path.unlink(missing_ok=True)
+            except OSError:
+                self.logger.exception("Failed to restore .gitignore after update error")
+            if isinstance(exc, GitError):
+                raise
+            raise GitError(
+                "gitignore_update_failed",
+                reason_key="gitignore_update_failed",
+            ) from exc
 
     def diff_for_files(self, files: list[str]) -> str:
         """Return staged and unstaged diff for selected files."""
@@ -186,6 +274,19 @@ class GitService:
                 diff_parts.append(f"## {title}\n{body}")
         return "\n\n".join(diff_parts)
 
+    def staged_ignored_deletions(self) -> list[str]:
+        """Return staged index removals whose paths are now ignored."""
+
+        result = self._run(
+            ["git", "diff", "--cached", "--name-only", "--diff-filter=D", "-z"],
+            check=True,
+        )
+        deleted_paths = [
+            path for path in result.stdout.rstrip("\0").split("\0") if path
+        ]
+        ignored_paths = self._ignored_paths(deleted_paths)
+        return [path for path in deleted_paths if path in ignored_paths]
+
     def add(self, files: list[str]) -> None:
         """Stage selected files."""
 
@@ -212,6 +313,50 @@ class GitService:
             command.extend(["--only", "--", *files])
         self.logger.info("Creating commit for %s file(s)", len(files or []))
         self._run(command, input_text=message, check=True)
+
+    def commit_with_ignored_deletions(
+        self,
+        message: str,
+        files: list[str],
+        ignored_deletions: list[str],
+    ) -> None:
+        """Commit selected paths plus ignored index removals using a temporary index."""
+
+        file_descriptor, index_name = tempfile.mkstemp(prefix="commitcraft-index-")
+        os.close(file_descriptor)
+        index_path = Path(index_name)
+        index_path.unlink()
+        environment = {"GIT_INDEX_FILE": str(index_path)}
+        self.logger.info(
+            "Creating commit for %s selected file(s) and %s ignored deletion(s)",
+            len(files),
+            len(ignored_deletions),
+        )
+        try:
+            self._run(["git", "read-tree", "HEAD"], check=True, env=environment)
+            self._run(["git", "add", "-A", "--", *files], check=True, env=environment)
+            self._run(
+                [
+                    "git",
+                    "rm",
+                    "-r",
+                    "--cached",
+                    "-f",
+                    "--ignore-unmatch",
+                    "--",
+                    *ignored_deletions,
+                ],
+                check=True,
+                env=environment,
+            )
+            self._run(
+                ["git", "commit", "-F", "-"],
+                input_text=message,
+                check=True,
+                env=environment,
+            )
+        finally:
+            index_path.unlink(missing_ok=True)
 
     def push(
         self,
@@ -531,6 +676,42 @@ class GitService:
         other_files = [file for file in files if file not in deleted_paths]
         return deleted_files, other_files
 
+    def _ignored_paths(self, paths: list[str]) -> set[str]:
+        """Return paths matched by repository or global ignore rules."""
+
+        if not paths:
+            return set()
+        result = self._run(
+            ["git", "check-ignore", "--no-index", "-z", "--stdin"],
+            check=False,
+            input_text="\0".join(paths) + "\0",
+        )
+        if result.returncode not in {0, 1}:
+            raise self._classify_failed_result(result)
+        return {path for path in result.stdout.rstrip("\0").split("\0") if path}
+
+    def _has_tracked_paths(self, paths: list[str]) -> bool:
+        """Return whether any selected path is present in the Git index."""
+
+        if not paths:
+            return False
+        result = self._run(["git", "ls-files", "-z", "--", *paths], check=True)
+        return bool(result.stdout)
+
+    def _gitignore_lines(self, gitignore_path: Path) -> set[str]:
+        """Return existing .gitignore lines decoded as UTF-8."""
+
+        if not gitignore_path.exists():
+            return set()
+        try:
+            return set(gitignore_path.read_text(encoding="utf-8").splitlines())
+        except (OSError, UnicodeDecodeError) as exc:
+            self.logger.exception("Could not read .gitignore as UTF-8")
+            raise GitError(
+                "gitignore_update_failed",
+                reason_key="gitignore_update_failed",
+            ) from exc
+
     def _status_entries(self, files: list[str] | None = None) -> list[ChangedFile]:
         """Return status entries using NUL-delimited porcelain output."""
 
@@ -559,10 +740,16 @@ class GitService:
         command: list[str],
         check: bool = True,
         input_text: str | None = None,
+        env: dict[str, str] | None = None,
     ) -> subprocess.CompletedProcess[str]:
         """Run a Git command and raise a friendly error on failure."""
 
-        result = run_capture(command, cwd=self.repo_path, input=input_text)
+        result = run_capture(
+            command,
+            cwd=self.repo_path,
+            input=input_text,
+            env=env,
+        )
         self.logger.debug("Running Git command: %s", _format_command(command))
         self.logger.debug(
             "Git command finished: command=%s exit_code=%s stdout=%r stderr=%r",
@@ -580,6 +767,17 @@ def _format_command(command: list[str]) -> str:
     """Return a readable command string for logs and diagnostics."""
 
     return " ".join(command)
+
+
+def _escape_gitignore_component(component: str) -> str:
+    """Escape one literal path component for a .gitignore pattern."""
+
+    escaped = []
+    for character in component:
+        if character in {"\\", "*", "?", "[", "]", "#", "!", " "}:
+            escaped.append("\\")
+        escaped.append(character)
+    return "".join(escaped)
 
 
 _AUTH_ERROR_PATTERNS = (
